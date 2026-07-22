@@ -1,0 +1,70 @@
+secure-transfer-sketch demo transcript
+generated: 2026-07-22T21:26:57Z
+host: Darwin 25.5.0 arm64
+gpg: gpg (GnuPG) 2.5.21
+docker: Docker version 29.6.1, build 8900f1d
+========================================================================
+### secure-transfer-sketch demo ###
+repo: .
+GNUPGHOME (sandboxed): ./keys/gpg
+>> ensuring demo GPG keyring
+keyring UIDs: ['clinic@demo.local', 'processor@demo.local']
+Wrote demo GPG keyring under: ./keys/gpg (gitignored)
+>> starting SFTP container (docker compose up -d)
+ Network secure-transfer-sketch_default Creating 
+ Network secure-transfer-sketch_default Created 
+ Container secure-transfer-sftp Creating 
+ sftp The requested image's platform (linux/amd64) does not match the detected host platform (linux/arm64/v8) and no specific platform was requested 
+ Container secure-transfer-sftp Created 
+ Container secure-transfer-sftp Starting 
+ Container secure-transfer-sftp Started 
+>> waiting for SFTP on 127.0.0.1:2222
+   SFTP is up
+
+========================================================================
+SCENARIO 1  Clean transfer (clinic -> SFTP -> processor)
+========================================================================
+[clinic]    generated 4 synthetic files:
+            - lab_result_001.hl7 (263 bytes)
+            - lab_result_002.hl7 (259 bytes)
+            - lab_result_003.hl7 (268 bytes)
+            - lab_extract_001.csv (583 bytes)
+[clinic]    encrypted + signed manifest, uploaded 6 objects
+            manifest: manifest.json + manifest.json.sig
+[processor] downloaded 6 objects
+[processor] manifest signature valid: True
+[processor] integrity: ok=True verified=4 tampered=0 missing=0 unexpected=0
+[processor] delivered 4 decrypted files:
+            - lab_extract_001.csv  (first line: # SYNTHETIC-DEMO-DATA-NOT-REAL-PHI)
+            - lab_result_001.hl7  (first line: ZDS|SYNTHETIC-DEMO-DATA-NOT-REAL-PHI)
+            - lab_result_002.hl7  (first line: ZDS|SYNTHETIC-DEMO-DATA-NOT-REAL-PHI)
+            - lab_result_003.hl7  (first line: ZDS|SYNTHETIC-DEMO-DATA-NOT-REAL-PHI)
+[result]    CLEAN TRANSFER PASS
+
+========================================================================
+SCENARIO 2  Tamper in transit (attacker flips bytes on the server)
+========================================================================
+[clinic]    uploaded 3 encrypted files + signed manifest
+[attacker]  flipped 16 bytes inside lab_result_002.hl7.gpg on the SFTP server
+[processor] manifest signature valid: True
+[processor] integrity: ok=False verified=2 tampered=1 missing=0 unexpected=0
+[processor] ALERTS:
+            !! ALERT: TAMPER DETECTED on lab_result_002.hl7.gpg; ciphertext hash mismatch
+[processor] quarantined 1 file(s):
+            - lab_result_002.hl7.gpg -> processor_quarantine/
+[processor] delivered 2 clean file(s); tampered file was NOT decrypted
+[result]    TAMPER ALARM FIRED CORRECTLY (PASS)
+
+========================================================================
+DEMO SUMMARY
+========================================================================
+Scenario 1 (clean transfer):   PASS
+Scenario 2 (tamper detection): PASS
+>> stopping SFTP container (docker compose down)
+ Container secure-transfer-sftp Stopping 
+ Container secure-transfer-sftp Stopped 
+ Container secure-transfer-sftp Removing 
+ Container secure-transfer-sftp Removed 
+ Network secure-transfer-sketch_default Removing 
+ Network secure-transfer-sketch_default Removed 
+>> demo exit code: 0

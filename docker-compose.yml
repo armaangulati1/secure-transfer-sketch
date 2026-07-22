@@ -1,0 +1,22 @@
+# DEMO-ONLY local SFTP server (atmoz/sftp) for secure-transfer-sketch.
+#
+# Key-based auth only: the "clinic" user has an EMPTY password field
+# (clinic::1001), which disables password login. The committed demo PUBLIC key
+# is mounted read-only into the user's authorized-keys directory. The private
+# key never leaves the host and is gitignored.
+#
+# Port 2222 on the host maps to 22 in the container. Host key checking is
+# trust-on-first-use in the demo client (see sftp_client.py + RUNBOOK).
+services:
+  sftp:
+    image: atmoz/sftp:latest
+    container_name: secure-transfer-sftp
+    ports:
+      - "2222:22"
+    volumes:
+      # Committed demo public key -> authorized_keys for the clinic user.
+      - ./keys/sftp/clinic_ed25519.pub:/home/clinic/.ssh/keys/clinic_ed25519.pub:ro
+      # Writable drop directory (the SFTP user is chrooted to /home/clinic).
+      - ./sftp_data/upload:/home/clinic/upload
+    # user:pass:uid  -> empty pass = key-only auth.
+    command: clinic::1001
